@@ -1,6 +1,6 @@
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
-import { Trophy, User, LogOut, Zap } from 'lucide-react';
+import { Trophy, LogOut, Zap } from 'lucide-react';
 
 export default function Navbar() {
   const { user, profile, signOut } = useAuth();
@@ -36,31 +36,28 @@ export default function Navbar() {
               <div className="flex items-center space-x-4">
                 <Link
                   to="/dashboard"
-                  className={`px-4 py-2 rounded-lg transition-all ${
-                    isActive('/dashboard')
+                  className={`px-4 py-2 rounded-lg transition-all ${isActive('/dashboard')
                       ? 'bg-cyan-500/20 text-cyan-400 border border-cyan-500/50'
                       : 'text-gray-300 hover:text-cyan-400 hover:bg-gray-800'
-                  }`}
+                    }`}
                 >
                   Dashboard
                 </Link>
                 <Link
                   to="/paths"
-                  className={`px-4 py-2 rounded-lg transition-all ${
-                    isActive('/paths')
+                  className={`px-4 py-2 rounded-lg transition-all ${isActive('/paths')
                       ? 'bg-cyan-500/20 text-cyan-400 border border-cyan-500/50'
                       : 'text-gray-300 hover:text-cyan-400 hover:bg-gray-800'
-                  }`}
+                    }`}
                 >
                   Paths
                 </Link>
                 <Link
                   to="/leaderboard"
-                  className={`px-4 py-2 rounded-lg transition-all ${
-                    isActive('/leaderboard')
+                  className={`px-4 py-2 rounded-lg transition-all ${isActive('/leaderboard')
                       ? 'bg-cyan-500/20 text-cyan-400 border border-cyan-500/50'
                       : 'text-gray-300 hover:text-cyan-400 hover:bg-gray-800'
-                  }`}
+                    }`}
                 >
                   Leaderboard
                 </Link>

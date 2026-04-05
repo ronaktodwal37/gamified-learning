@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
-import { Zap, UserPlus } from 'lucide-react';
+import { isDemoMode } from '../lib/firebase';
+import { Zap, UserPlus, Info, User as UserIcon } from 'lucide-react';
 
 export default function Signup() {
   const [email, setEmail] = useState('');
@@ -9,12 +10,20 @@ export default function Signup() {
   const [username, setUsername] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const { signUp } = useAuth();
+  const { signUp, signInAsGuest } = useAuth();
   const navigate = useNavigate();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+
+    if (isDemoMode) {
+      setLoading(true);
+      await signInAsGuest();
+      navigate('/dashboard');
+      return;
+    }
+
     setLoading(true);
 
     if (password.length < 6) {
@@ -33,7 +42,13 @@ export default function Signup() {
       await signUp(email, password, username);
       navigate('/dashboard');
     } catch (err) {
-      setError('Failed to create account. Email may already be in use.');
+      console.error('Signup error:', err);
+      const message = err instanceof Error ? err.message : 'Failed to create account. Please try again.';
+      if (message.includes('already-in-use')) {
+        setError('Email already in use. Please try another or sign in.');
+      } else {
+        setError(message);
+      }
     } finally {
       setLoading(false);
     }
@@ -54,8 +69,18 @@ export default function Signup() {
         </div>
 
         <div className="bg-gradient-to-br from-gray-800 to-gray-900 border border-cyan-500/30 rounded-xl p-8">
+          {isDemoMode && (
+            <div className="mb-6 p-4 bg-cyan-500/10 border border-cyan-500/30 rounded-lg text-cyan-400 flex items-start space-x-3">
+              <Info className="w-5 h-5 flex-shrink-0 mt-0.5" />
+              <div className="text-sm">
+                <p className="font-bold mb-1">Demo Mode Active</p>
+                <p>Firebase is not yet configured, but you can explore all features using a guest account.</p>
+              </div>
+            </div>
+          )}
+
           {error && (
-            <div className="mb-6 p-4 bg-red-500/10 border border-red-500/30 rounded-lg text-red-400">
+            <div className="mb-6 p-4 bg-red-500/10 border border-red-500/30 rounded-lg text-red-400 text-sm">
               {error}
             </div>
           )}
@@ -107,10 +132,20 @@ export default function Signup() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full px-6 py-3 bg-gradient-to-r from-cyan-500 to-green-500 text-white rounded-lg font-semibold hover:shadow-lg hover:shadow-cyan-500/50 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center space-x-2"
+              className="w-full px-6 py-3 bg-gradient-to-r from-cyan-500 to-green-500 text-white rounded-lg font-semibold hover:shadow-lg hover:shadow-cyan-500/50 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center space-x-2 mb-4"
             >
               <UserPlus className="w-5 h-5" />
               <span>{loading ? 'Creating account...' : 'Create Account'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={signInAsGuest}
+              disabled={loading}
+              className="w-full px-6 py-3 bg-gray-800 text-cyan-400 border border-cyan-500/30 rounded-lg font-semibold hover:bg-gray-700 transition-all flex items-center justify-center space-x-2"
+            >
+              <UserIcon className="w-5 h-5" />
+              <span>Continue as Guest</span>
             </button>
           </form>
 

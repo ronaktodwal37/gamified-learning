@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
-import { supabase, UserProfile } from '../lib/supabase';
+import { useEffect, useState, useCallback } from 'react';
+import { db, UserProfile, isDemoMode } from '../lib/firebase';
+import { collection, getDocs, query, orderBy, limit } from 'firebase/firestore';
 import { useAuth } from '../contexts/AuthContext';
 import { Trophy, Medal, Award, Zap } from 'lucide-react';
 
@@ -8,26 +9,69 @@ export default function Leaderboard() {
   const [topUsers, setTopUsers] = useState<UserProfile[]>([]);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    loadLeaderboard();
-  }, []);
+  const loadLeaderboard = useCallback(async () => {
+    if (isDemoMode) {
+      const mockUsers: UserProfile[] = [
+        {
+          id: 'demo-1',
+          username: 'MasterCoder',
+          total_xp: 5000,
+          level: 10,
+          current_streak: 15,
+          longest_streak: 20,
+          created_at: new Date().toISOString(),
+          last_activity: new Date().toISOString()
+        },
+        {
+          id: 'demo-2',
+          username: 'LearningPro',
+          total_xp: 3500,
+          level: 7,
+          current_streak: 8,
+          longest_streak: 10,
+          created_at: new Date().toISOString(),
+          last_activity: new Date().toISOString()
+        },
+        {
+          id: 'guest-user',
+          username: profile?.username || 'Guest Learner',
+          total_xp: profile?.total_xp || 1250,
+          level: profile?.level || 2,
+          current_streak: profile?.current_streak || 3,
+          longest_streak: profile?.longest_streak || 5,
+          created_at: new Date().toISOString(),
+          last_activity: new Date().toISOString()
+        }
+      ];
+      setTopUsers(mockUsers);
+      setLoading(false);
+      return;
+    }
 
-  const loadLeaderboard = async () => {
     try {
-      const { data, error } = await supabase
-        .from('user_profiles')
-        .select('*')
-        .order('total_xp', { ascending: false })
-        .limit(50);
+      const q = query(
+        collection(db, 'users'),
+        orderBy('total_xp', 'desc'),
+        limit(50)
+      );
 
-      if (error) throw error;
-      setTopUsers(data || []);
+      const querySnapshot = await getDocs(q);
+      const data = querySnapshot.docs.map(doc => ({
+        id: doc.id,
+        ...doc.data()
+      })) as UserProfile[];
+
+      setTopUsers(data);
     } catch (error) {
       console.error('Error loading leaderboard:', error);
     } finally {
       setLoading(false);
     }
-  };
+  }, [profile]);
+
+  useEffect(() => {
+    loadLeaderboard();
+  }, [loadLeaderboard]);
 
   const getMedalIcon = (rank: number) => {
     switch (rank) {
@@ -67,13 +111,12 @@ export default function Leaderboard() {
             {topUsers.slice(0, 3).map((user, index) => (
               <div
                 key={user.id}
-                className={`bg-gradient-to-br from-gray-800 to-gray-900 border rounded-2xl p-8 text-center ${
-                  index === 0
-                    ? 'border-yellow-400/50 shadow-2xl shadow-yellow-400/20 md:order-2'
-                    : index === 1
+                className={`bg-gradient-to-br from-gray-800 to-gray-900 border rounded-2xl p-8 text-center ${index === 0
+                  ? 'border-yellow-400/50 shadow-2xl shadow-yellow-400/20 md:order-2'
+                  : index === 1
                     ? 'border-gray-300/50 md:order-1'
                     : 'border-orange-600/50 md:order-3'
-                }`}
+                  }`}
               >
                 <div className="flex justify-center mb-4">{getMedalIcon(index + 1)}</div>
                 <h3 className="text-2xl font-bold text-white mb-2">{user.username}</h3>
@@ -103,9 +146,8 @@ export default function Leaderboard() {
                 {topUsers.map((user, index) => (
                   <tr
                     key={user.id}
-                    className={`hover:bg-gray-900/50 transition-colors ${
-                      user.id === profile?.id ? 'bg-cyan-500/10 border-l-4 border-cyan-500' : ''
-                    }`}
+                    className={`hover:bg-gray-900/50 transition-colors ${user.id === profile?.id ? 'bg-cyan-500/10 border-l-4 border-cyan-500' : ''
+                      }`}
                   >
                     <td className="px-6 py-4">
                       <div className="flex items-center">

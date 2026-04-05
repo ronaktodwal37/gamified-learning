@@ -1,31 +1,48 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
-import { supabase, LearningPath } from '../lib/supabase';
+import { db, LearningPath, isDemoMode } from '../lib/firebase';
+import { collection, getDocs, query, orderBy } from 'firebase/firestore';
 import { Clock, ChevronRight } from 'lucide-react';
+import { MOCK_PATHS } from '../lib/mockData';
 
 export default function Paths() {
   const [paths, setPaths] = useState<LearningPath[]>([]);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    loadPaths();
-  }, []);
+  const loadPaths = useCallback(async () => {
+    if (isDemoMode) {
+      setPaths(MOCK_PATHS);
+      setLoading(false);
+      return;
+    }
 
-  const loadPaths = async () => {
     try {
-      const { data, error } = await supabase
-        .from('learning_paths')
-        .select('*')
-        .order('order_index');
+      const q = query(collection(db, 'learning_paths'), orderBy('order_index'));
+      const querySnapshot = await getDocs(q);
 
-      if (error) throw error;
-      setPaths(data || []);
+      const data = querySnapshot.docs.map(doc => ({
+        id: doc.id,
+        ...doc.data()
+      })) as LearningPath[];
+
+      if (data.length === 0) {
+        // Fallback mock data for guest mode
+        setPaths(MOCK_PATHS);
+      } else {
+        setPaths(data);
+      }
     } catch (error) {
       console.error('Error loading paths:', error);
+      // Fallback on error as well
+      setPaths(MOCK_PATHS);
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    loadPaths();
+  }, [loadPaths]);
 
   if (loading) {
     return (
@@ -52,7 +69,7 @@ export default function Paths() {
             {paths.map((path) => (
               <Link
                 key={path.id}
-                to={`/paths/${path.id}`}
+                to={`/paths/${path.id}/lecture`}
                 className="group bg-gradient-to-br from-gray-800 to-gray-900 border border-cyan-500/30 rounded-2xl p-8 hover:border-cyan-500/50 hover:shadow-2xl hover:shadow-cyan-500/20 transition-all transform hover:scale-[1.02]"
               >
                 <div className="flex items-start space-x-6">

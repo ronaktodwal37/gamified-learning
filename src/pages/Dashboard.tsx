@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
-import { supabase, LearningPath, Challenge, UserProgress } from '../lib/supabase';
+import { db, LearningPath, Challenge, UserProgress, isDemoMode } from '../lib/firebase';
+import { collection, getDocs, query, where, orderBy, limit, QueryDocumentSnapshot } from 'firebase/firestore';
 import { Zap, Trophy, Target, TrendingUp, Award, ChevronRight, Flame } from 'lucide-react';
+import { MOCK_PATHS, MOCK_CHALLENGES } from '../lib/mockData';
 
 export default function Dashboard() {
   const { profile } = useAuth();
@@ -11,32 +13,66 @@ export default function Dashboard() {
   const [recentProgress, setRecentProgress] = useState<UserProgress[]>([]);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    loadDashboardData();
-  }, []);
+  const loadDashboardData = useCallback(async () => {
+    if (isDemoMode) {
+      // Immediate mock data for Demo Mode
+      setPaths(MOCK_PATHS.slice(0, 2));
+      setDailyChallenges(Object.values(MOCK_CHALLENGES).slice(0, 2));
+      setRecentProgress([]);
+      setLoading(false);
+      return;
+    }
 
-  const loadDashboardData = async () => {
     try {
-      const [pathsData, challengesData, progressData] = await Promise.all([
-        supabase.from('learning_paths').select('*').order('order_index').limit(3),
-        supabase.from('challenges').select('*').limit(3),
-        supabase
-          .from('user_progress')
-          .select('*')
-          .eq('user_id', profile?.id)
-          .order('created_at', { ascending: false })
-          .limit(5),
+      const pathsPromise = getDocs(query(collection(db, 'learning_paths'), orderBy('order_index'), limit(3)));
+      const challengesPromise = getDocs(query(collection(db, 'challenges'), limit(3)));
+
+      let progressPromise = Promise.resolve<{ docs: QueryDocumentSnapshot[] }>({ docs: [] });
+      if (profile?.id) {
+        progressPromise = getDocs(query(
+          collection(db, 'user_progress'),
+          where('user_id', '==', profile.id),
+          orderBy('created_at', 'desc'),
+          limit(5)
+        )) as Promise<{ docs: QueryDocumentSnapshot[] }>;
+      }
+
+      const [pathsSnap, challengesSnap, progressSnap] = await Promise.all([
+        pathsPromise,
+        challengesPromise,
+        progressPromise
       ]);
 
-      if (pathsData.data) setPaths(pathsData.data);
-      if (challengesData.data) setDailyChallenges(challengesData.data);
-      if (progressData.data) setRecentProgress(progressData.data);
+      const pathsData = pathsSnap.docs.map((doc) => ({ id: doc.id, ...doc.data() })) as LearningPath[];
+      const challengesData = challengesSnap.docs.map((doc) => ({ id: doc.id, ...doc.data() })) as Challenge[];
+      const progressData = progressSnap.docs.map((doc) => ({ id: doc.id, ...doc.data() })) as UserProgress[];
+
+      if (pathsData.length > 0) {
+        setPaths(pathsData);
+      } else {
+        setPaths(MOCK_PATHS.slice(0, 1));
+      }
+
+      if (challengesData.length > 0) {
+        setDailyChallenges(challengesData);
+      } else {
+        setDailyChallenges(Object.values(MOCK_CHALLENGES));
+      }
+
+      setRecentProgress(progressData);
     } catch (error) {
       console.error('Error loading dashboard:', error);
+      // Fallback on error
+      setPaths(MOCK_PATHS.slice(0, 1));
+      setDailyChallenges(Object.values(MOCK_CHALLENGES));
     } finally {
       setLoading(false);
     }
-  };
+  }, [profile?.id]);
+
+  useEffect(() => {
+    loadDashboardData();
+  }, [loadDashboardData]);
 
   if (loading) {
     return (
@@ -46,7 +82,6 @@ export default function Dashboard() {
     );
   }
 
-  const xpToNextLevel = profile ? profile.level * 1000 : 1000;
   const xpProgress = profile ? (profile.total_xp % 1000) / 10 : 0;
 
   return (
@@ -97,11 +132,10 @@ export default function Dashboard() {
                 {[...Array(7)].map((_, i) => (
                   <div
                     key={i}
-                    className={`flex-1 h-8 rounded ${
-                      i < (profile?.current_streak || 0) % 7
-                        ? 'bg-gradient-to-t from-orange-600 to-orange-400'
-                        : 'bg-gray-700'
-                    }`}
+                    className={`flex-1 h-8 rounded ${i < (profile?.current_streak || 0) % 7
+                      ? 'bg-gradient-to-t from-orange-600 to-orange-400'
+                      : 'bg-gray-700'
+                      }`}
                   ></div>
                 ))}
               </div>

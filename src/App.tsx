@@ -6,8 +6,10 @@ import Login from './pages/Login';
 import Signup from './pages/Signup';
 import Dashboard from './pages/Dashboard';
 import Paths from './pages/Paths';
+import Lecture from './pages/Lecture';
 import Challenge from './pages/Challenge';
 import Leaderboard from './pages/Leaderboard';
+import SeedData from './pages/SeedData';
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
@@ -33,6 +35,7 @@ function AppRoutes() {
         <Route path="/" element={user ? <Navigate to="/dashboard" /> : <Home />} />
         <Route path="/login" element={user ? <Navigate to="/dashboard" /> : <Login />} />
         <Route path="/signup" element={user ? <Navigate to="/dashboard" /> : <Signup />} />
+        <Route path="/seed-data" element={<SeedData />} />
         <Route
           path="/dashboard"
           element={
@@ -54,6 +57,14 @@ function AppRoutes() {
           element={
             <ProtectedRoute>
               <Paths />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/paths/:id/lecture"
+          element={
+            <ProtectedRoute>
+              <Lecture />
             </ProtectedRoute>
           }
         />

@@ -1,26 +1,36 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
-import { Zap, LogIn } from 'lucide-react';
+import { isDemoMode } from '../lib/firebase';
+import { Zap, LogIn, User as UserIcon, Info } from 'lucide-react';
 
 export default function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const { signIn } = useAuth();
+  const { signIn, signInAsGuest } = useAuth();
   const navigate = useNavigate();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+
+    if (isDemoMode) {
+      setLoading(true);
+      await signInAsGuest();
+      navigate('/dashboard');
+      return;
+    }
+
     setLoading(true);
 
     try {
       await signIn(email, password);
       navigate('/dashboard');
     } catch (err) {
-      setError('Invalid email or password');
+      console.error('Login error:', err);
+      setError('Invalid email or password. Please check your credentials.');
     } finally {
       setLoading(false);
     }
@@ -41,8 +51,18 @@ export default function Login() {
         </div>
 
         <div className="bg-gradient-to-br from-gray-800 to-gray-900 border border-cyan-500/30 rounded-xl p-8">
+          {isDemoMode && (
+            <div className="mb-6 p-4 bg-cyan-500/10 border border-cyan-500/30 rounded-lg text-cyan-400 flex items-start space-x-3">
+              <Info className="w-5 h-5 flex-shrink-0 mt-0.5" />
+              <div className="text-sm">
+                <p className="font-bold mb-1">Demo Mode Active</p>
+                <p>Firebase is not yet configured, but you can explore all features using a guest account.</p>
+              </div>
+            </div>
+          )}
+
           {error && (
-            <div className="mb-6 p-4 bg-red-500/10 border border-red-500/30 rounded-lg text-red-400">
+            <div className="mb-6 p-4 bg-red-500/10 border border-red-500/30 rounded-lg text-red-400 text-sm">
               {error}
             </div>
           )}
@@ -84,15 +104,30 @@ export default function Login() {
               <LogIn className="w-5 h-5" />
               <span>{loading ? 'Signing in...' : 'Sign In'}</span>
             </button>
+
+            <button
+              type="button"
+              onClick={signInAsGuest}
+              disabled={loading}
+              className="w-full px-6 py-3 bg-gray-800 text-cyan-400 border border-cyan-500/30 rounded-lg font-semibold hover:bg-gray-700 transition-all flex items-center justify-center space-x-2"
+            >
+              <UserIcon className="w-5 h-5" />
+              <span>Continue as Guest</span>
+            </button>
           </form>
 
-          <div className="mt-6 text-center">
+          <div className="mt-6 text-center space-y-4">
             <p className="text-gray-400">
               Don't have an account?{' '}
-              <Link to="/signup" className="text-cyan-400 hover:text-cyan-300 font-semibold">
-                Sign up
+              <Link to="/signup" className="text-cyan-400 hover:text-cyan-300 font-semibold underline decoration-cyan-400/30 underline-offset-4">
+                Sign up here
               </Link>
             </p>
+            <div className="pt-4 border-t border-gray-700/50">
+              <p className="text-xs text-gray-500">
+                Tip: Use any email and password on the signup page to create your test account instantly!
+              </p>
+            </div>
           </div>
         </div>
       </div>
